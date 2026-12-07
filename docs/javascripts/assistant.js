@@ -3,9 +3,9 @@
 (function () {
 "use strict";
 
-var API_DIRECT = "https://api.4barcode.ru";
-var API_PROXY  = "https://4barcode-api.netlify.app";
-var MODEL = "4";
+var API_URL = "https://llm.itskino.app:8443";
+var API_KEY = "8866de1dea99daa6024b9142c85c3e2306526b2c3b760cb4";
+var MODEL = "auto";
 var NAME = "Тейла";
 var NAME_ACC = "Тейлу";
 var IMG_AVA = "/images/teyla-avatar.webp";
@@ -365,14 +365,10 @@ function activate() {
 
 function probeApi(cb) {
   var done = false;
-  var fails = 0;
   function ok() { if (done) return; done = true; cb(); }
-  function fail() { fails++; if (fails >= 2 && !done) { done = true; } }
-  var c1 = new AbortController();
-  var c2 = new AbortController();
-  setTimeout(function () { c1.abort(); c2.abort(); }, 5000);
-  fetch(API_DIRECT, { method: "HEAD", mode: "no-cors", signal: c1.signal }).then(ok).catch(fail);
-  fetch(API_PROXY, { method: "HEAD", mode: "no-cors", signal: c2.signal }).then(ok).catch(fail);
+  var c = new AbortController();
+  setTimeout(function () { c.abort(); }, 5000);
+  fetch(API_URL, { method: "HEAD", mode: "no-cors", signal: c.signal }).then(ok).catch(function () { done = true; });
 }
 
 function init() {
@@ -665,9 +661,9 @@ function submitFeedback(rating, comment) {
   feedbackGiven = true;
   $feedback.innerHTML = '<div class="bc-ai-feedback-done">Спасибо за отзыв! 🙏</div>';
   var fbBody = JSON.stringify({ rating: rating, comment: comment, messages: msgs });
-  var fbOpts = { method: "POST", headers: { "Content-Type": "application/json" }, body: fbBody };
-  fetch(API_DIRECT + "/feedback", fbOpts).catch(function () {});
-  fetch(API_PROXY + "/feedback", fbOpts).catch(function () {});
+  var fbHdrs = { "Content-Type": "application/json" };
+  if (API_KEY) fbHdrs["X-API-Key"] = API_KEY;
+  fetch(API_URL + "/feedback", { method: "POST", headers: fbHdrs, body: fbBody }).catch(function () {});
   setTimeout(closePanelForReal, 1200);
 }
 
@@ -765,15 +761,11 @@ async function sendMessage() {
     try {
       var resp;
       var c1 = new AbortController();
-      var c2 = new AbortController();
-      var t = setTimeout(function () { c1.abort(); c2.abort(); }, 45000);
-      var opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: payload };
-      resp = await Promise.any([
-        fetch(API_DIRECT, Object.assign({}, opts, { signal: c1.signal }))
-          .then(function (r) { if (!r.ok || !r.body) throw new Error("HTTP " + r.status); c2.abort(); return r; }),
-        fetch(API_PROXY, Object.assign({}, opts, { signal: c2.signal }))
-          .then(function (r) { if (!r.ok || !r.body) throw new Error("HTTP " + r.status); c1.abort(); return r; }),
-      ]);
+      var hdrs = { "Content-Type": "application/json" };
+      if (API_KEY) hdrs["X-API-Key"] = API_KEY;
+      var t = setTimeout(function () { c1.abort(); }, 120000);
+      resp = await fetch(API_URL, { method: "POST", headers: hdrs, body: payload, signal: c1.signal })
+        .then(function (r) { if (!r.ok || !r.body) throw new Error("HTTP " + r.status); return r; });
       clearTimeout(t);
       clearInterval(thinkingTimer);
       clearFakes();
