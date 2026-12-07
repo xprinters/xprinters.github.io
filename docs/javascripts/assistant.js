@@ -364,17 +364,15 @@ function activate() {
 }
 
 function probeApi(cb) {
-  var saved;
-  try { saved = localStorage.getItem("bc_api"); } catch(x){}
-  if (saved) { cb(); return; }
   var done = false;
+  var fails = 0;
   function ok() { if (done) return; done = true; cb(); }
+  function fail() { fails++; if (fails >= 2 && !done) { done = true; } }
   var c1 = new AbortController();
   var c2 = new AbortController();
   setTimeout(function () { c1.abort(); c2.abort(); }, 5000);
-  fetch(API_DIRECT, { method: "HEAD", mode: "no-cors", signal: c1.signal }).then(ok).catch(function () {});
-  fetch(API_PROXY, { method: "HEAD", mode: "no-cors", signal: c2.signal }).then(ok).catch(function () {});
-  setTimeout(function () { if (!done) { done = true; cb(); } }, 6000);
+  fetch(API_DIRECT, { method: "HEAD", mode: "no-cors", signal: c1.signal }).then(ok).catch(fail);
+  fetch(API_PROXY, { method: "HEAD", mode: "no-cors", signal: c2.signal }).then(ok).catch(fail);
 }
 
 function init() {
@@ -772,9 +770,9 @@ async function sendMessage() {
       var opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: payload };
       resp = await Promise.any([
         fetch(API_DIRECT, Object.assign({}, opts, { signal: c1.signal }))
-          .then(function (r) { if (!r.ok || !r.body) throw new Error("HTTP " + r.status); c2.abort(); try { localStorage.setItem("bc_api", "direct"); } catch(x){} return r; }),
+          .then(function (r) { if (!r.ok || !r.body) throw new Error("HTTP " + r.status); c2.abort(); return r; }),
         fetch(API_PROXY, Object.assign({}, opts, { signal: c2.signal }))
-          .then(function (r) { if (!r.ok || !r.body) throw new Error("HTTP " + r.status); c1.abort(); try { localStorage.setItem("bc_api", "proxy"); } catch(x){} return r; }),
+          .then(function (r) { if (!r.ok || !r.body) throw new Error("HTTP " + r.status); c1.abort(); return r; }),
       ]);
       clearTimeout(t);
       clearInterval(thinkingTimer);
